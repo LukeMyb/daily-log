@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DiaryList, { type DiaryItem } from "@/components/DiaryList";
 import DiaryEditor, { getTodayLocalDate } from "@/components/DiaryEditor";
+import ExportModal from "@/components/ExportModal";
 
 export default function Home() {
   const [diaries, setDiaries] = useState<DiaryItem[]>([]);
@@ -12,6 +13,7 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   // スマホ表示時（md未満）のペイン切り替え状態（"editor" | "list"）
   const [mobilePane, setMobilePane] = useState<"editor" | "list">("editor");
+  const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const lastTodayRef = useRef<string>("");
 
   // クライアントマウント時および日付変更後（バックグラウンド復帰時）に今日の日付を反映
@@ -108,6 +110,7 @@ export default function Home() {
           onSearchQueryChange={setSearchQuery}
           onSearchSubmit={() => fetchDiaries()}
           onCloseMobileList={() => setMobilePane("editor")}
+          onOpenExport={() => setIsExportModalOpen(true)}
         />
       </div>
 
@@ -125,6 +128,14 @@ export default function Home() {
           recordedDates={recordedDates}
         />
       </div>
+
+      {isExportModalOpen && (
+        <ExportModal
+          diaries={diaries}
+          selectedDate={selectedDate}
+          onClose={() => setIsExportModalOpen(false)}
+        />
+      )}
     </main>
   );
 }

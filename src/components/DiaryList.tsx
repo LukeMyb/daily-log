@@ -15,6 +15,7 @@ type DiaryListProps = {
   onSearchQueryChange: (query: string) => void;
   onSearchSubmit?: (e: React.FormEvent) => void;
   onCloseMobileList?: () => void;
+  onOpenExport?: () => void;
 };
 
 function formatPreview(content: string): string {
@@ -34,6 +35,7 @@ export default function DiaryList({
   onSearchQueryChange,
   onSearchSubmit,
   onCloseMobileList,
+  onOpenExport,
 }: DiaryListProps) {
   return (
     <aside className="w-full md:w-[340px] shrink-0 md:border-r border-zinc-800 bg-[#1E1E1E] flex flex-col h-full select-none">
@@ -102,6 +104,32 @@ export default function DiaryList({
               <path d="m21 21-4.3-4.3" />
             </svg>
           </button>
+
+          {onOpenExport && (
+            <button
+              type="button"
+              onClick={onOpenExport}
+              className="p-2.5 bg-[#27272a] hover:bg-zinc-700 text-zinc-400 hover:text-white rounded-md transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+              title="日記をエクスポート"
+              aria-label="日記をエクスポート"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" x2="12" y1="15" y2="3" />
+              </svg>
+            </button>
+          )}
 
           {/* スマホ表示時のみ：編集画面へ切り替えるボタン */}
           {onCloseMobileList && (
