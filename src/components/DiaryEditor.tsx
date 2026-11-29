@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { computeDiffLines } from "@/lib/textDiff";
 
 type DiaryEditorProps = {
   selectedDate: string;
@@ -65,6 +66,8 @@ export default function DiaryEditor({
   const [viewYear, setViewYear] = useState<number>(initialYM.year);
   const [viewMonth, setViewMonth] = useState<number>(initialYM.month);
   const calendarRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
 
   // マウント時および画面復帰時にローカルの「今日の日付」を最新状態に更新
   useEffect(() => {
@@ -326,6 +329,35 @@ export default function DiaryEditor({
   const isContentEmpty = content.trim().length === 0;
   const hasUnsavedEdit =
     !isNewEntryMode && !isLoadingDiary && content !== savedContent;
+  const showDiffHighlight =
+    !isLoadingDiary && content.length > 0 && content !== savedContent;
+
+  const diffLines = useMemo(
+    () => (showDiffHighlight ? computeDiffLines(savedContent, content) : null),
+    [showDiffHighlight, savedContent, content]
+  );
+
+  // テキストエリアのスクロールバー幅とスクロール位置を差分ハイライト背景へ同期
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    const syncMetrics = () => {
+      const backdrop = backdropRef.current;
+      if (!backdrop) return;
+      const scrollbarW = Math.max(0, textarea.offsetWidth - textarea.clientWidth);
+      backdrop.style.right = `${scrollbarW}px`;
+      backdrop.scrollTop = textarea.scrollTop;
+      backdrop.scrollLeft = textarea.scrollLeft;
+    };
+
+    syncMetrics();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(syncMetrics);
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, [content, showDiffHighlight]);
   const todayYM = parseYearMonth(activeTodayStr);
   const isNextMonthDisabled =
     viewYear > todayYM.year ||
@@ -747,17 +779,68 @@ export default function DiaryEditor({
           </div>
         </div>
 
-        {/* 下部：本文入力用テキストエリア */}
-        <div className="flex-1 flex flex-col p-3 md:p-6">
-          <textarea
-            value={content}
-            onChange={(e) => {
-              setContent(e.target.value);
-              if (statusMessage) setStatusMessage(null);
-            }}
-            placeholder="今日の日記を入力..."
-            className="w-full flex-1 resize-none p-3.5 md:p-4 bg-[#27272a] rounded-md text-base leading-relaxed text-zinc-200 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
-          />
+        {/* 下部：本文入力用テキストエリア（差分ハイライト対応） */}
+        <div className="flex-1 flex flex-col p-3 md:p-6 min-h-0">
+          <div className="relative flex-1 flex bg-[#27272a] rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-blue-600">
+            {showDiffHighlight && diffLines && (
+              <div
+                ref={backdropRef}
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute inset-y-0 left-0 right-0 overflow-hidden py-3.5 md:py-4 font-sans text-base leading-relaxed whitespace-pre-wrap break-words text-transparent"
+              >
+                {diffLines.map((line, lineIdx) => {
+                  const isLineHighlighted =
+                    line.type === "added" || line.type === "modified";
+                  return (
+                    <div
+                      key={lineIdx}
+                      className={`px-3.5 md:px-4 ${
+                        isLineHighlighted ? "bg-[rgba(46,160,67,0.22)]" : ""
+                      }`}
+                    >
+                      {line.text.length === 0 ? (
+                        <br />
+                      ) : line.type === "modified" ? (
+                        line.segments.map((segment, segIdx) =>
+                          segment.added ? (
+                            <span
+                              key={segIdx}
+                              className="bg-[rgba(63,185,80,0.42)] rounded-[2px]"
+                            >
+                              {segment.text}
+                            </span>
+                          ) : (
+                            <span key={segIdx}>{segment.text}</span>
+                          )
+                        )
+                      ) : (
+                        line.text
+                      )}
+                    </div>
+                  );
+                })}
+                {/* サブピクセル差でスクロール同期がクランプされないよう下部に余白を確保 */}
+                <div className="h-16" />
+              </div>
+            )}
+
+            <textarea
+              ref={textareaRef}
+              value={content}
+              onChange={(e) => {
+                setContent(e.target.value);
+                if (statusMessage) setStatusMessage(null);
+              }}
+              onScroll={(e) => {
+                if (backdropRef.current) {
+                  backdropRef.current.scrollTop = e.currentTarget.scrollTop;
+                  backdropRef.current.scrollLeft = e.currentTarget.scrollLeft;
+                }
+              }}
+              placeholder="今日の日記を入力..."
+              className="relative z-10 w-full h-full flex-1 resize-none p-3.5 md:p-4 bg-transparent font-sans text-base leading-relaxed break-words text-zinc-200 placeholder-zinc-400 caret-zinc-100 focus:outline-none"
+            />
+          </div>
         </div>
       </section>
 
