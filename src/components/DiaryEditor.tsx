@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { computeDiffLines } from "@/lib/textDiff";
 
 type DiaryEditorProps = {
@@ -260,8 +260,10 @@ export default function DiaryEditor({
     };
   }, [isNewEntryMode, isLoadingDiary, selectedDate, content, savedContent, onSaved]);
 
-  const handleSave = async () => {
-    if (!selectedDate || !content.trim()) return;
+  const handleSave = useCallback(async () => {
+    if (isSaving || isDeleting || isLoadingDiary || !selectedDate || !content.trim()) {
+      return;
+    }
 
     setIsSaving(true);
     setStatusMessage(null);
@@ -289,7 +291,21 @@ export default function DiaryEditor({
     } finally {
       setIsSaving(false);
     }
-  };
+  }, [isSaving, isDeleting, isLoadingDiary, selectedDate, content, onSaved]);
+
+  // Ctrl+S / Cmd+S で日記を保存
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (e.repeat || e.isComposing || isDeleteDialogOpen) return;
+        void handleSave();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [handleSave, isDeleteDialogOpen]);
 
   const handleDelete = async () => {
     if (!selectedDate) return;
@@ -736,6 +752,7 @@ export default function DiaryEditor({
               type="button"
               onClick={handleSave}
               disabled={isSaving || isDeleting || !selectedDate || isContentEmpty}
+              title="保存 (Ctrl+S)"
               className={`px-3.5 py-2 md:px-4 md:py-2.5 rounded-md text-sm font-medium whitespace-nowrap transition-colors flex items-center justify-center shrink-0 ${
                 isSaving || isDeleting || !selectedDate || isContentEmpty
                   ? "bg-[#27272a] text-zinc-600 cursor-not-allowed"
